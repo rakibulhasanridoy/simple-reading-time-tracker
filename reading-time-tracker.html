@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Reading Time Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F5F2EC;
+    --surface: #FFFEF9;
+    --surface2: #F0EDE5;
+    --border: rgba(60,50,30,0.10);
+    --border-md: rgba(60,50,30,0.18);
+    --text: #1C1814;
+    --text-muted: #7A6F5E;
+    --text-faint: #B0A898;
+    --accent: #2D6A4F;
+    --accent-light: #E8F5EE;
+    --accent-text: #1B4332;
+    --danger: #A63A2B;
+    --danger-light: #FDF2F0;
+    --gold: #B7791F;
+    --gold-light: #FEFCE8;
+    --radius: 12px;
+    --radius-lg: 20px;
+  }
+
+  html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    color: var(--text);
+    background: var(--bg);
+    min-height: 100vh;
+    padding: 0 0 100px;
+    line-height: 1.5;
+  }
+
+  /* Header */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 0 20px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .header-inner { max-width: 760px; margin: 0 auto; padding: 0 20px; display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  .site-title { font-family: 'DM Serif Display', serif; font-size: 24px; color: var(--text); letter-spacing: -0.3px; }
+  .site-title em { font-style: italic; color: var(--accent); }
+  .site-tagline { font-size: 13px; color: var(--text-muted); font-weight: 300; }
+
+  /* Layout */
+  main { max-width: 760px; margin: 0 auto; padding: 24px 20px 0; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; margin-bottom: 24px; }
+
+  .section-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--text);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-title svg { color: var(--accent); fill: currentColor; }
+
+  /* View toggle */
+  .view-toggle { display: inline-flex; border: 1px solid var(--border-md); border-radius: var(--radius); overflow: hidden; margin-bottom: 20px; background: var(--surface); padding: 3px; }
+  .view-toggle button { padding: 8px 20px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; color: var(--text-muted); background: transparent; border: none; cursor: pointer; border-radius: calc(var(--radius) - 3px); transition: all 0.2s; -webkit-tap-highlight-color: transparent; }
+  .view-toggle button.active { background: var(--accent); color: #fff; }
+  .period-label { font-size: 14px; color: var(--text-muted); margin-bottom: 16px; font-style: italic; font-family: 'DM Serif Display', serif; }
+
+  /* Stats grid */
+  .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; position: relative; }
+  .stat-card.highlight { border-color: rgba(45,106,79,0.3); background: linear-gradient(180deg, var(--surface), var(--accent-light)); }
+  .stat-label { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
+  .stat-value { font-family: 'DM Serif Display', serif; font-size: 24px; color: var(--text); line-height: 1.1; word-break: break-all; }
+  .stat-sub { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+
+  /* Form inputs */
+  .form-row { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+  .input-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type="date"], input[type="number"] {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    padding: 10px 14px;
+    border: 1px solid var(--border-md);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    transition: all 0.2s;
+  }
+  input[type="date"] { width: 100%; min-width: 160px; }
+  input[type="number"] { width: 80px; text-align: center; }
+  input:focus { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 4px rgba(45,106,79,0.08); }
+  .form-sep { font-size: 14px; color: var(--text-muted); font-style: italic; font-family: 'DM Serif Display', serif; }
+
+  /* Buttons */
+  .btn {
+    padding: 11px 24px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border-md); }
+  .btn.secondary:hover { background: var(--surface2); }
+  .btn.danger { color: var(--danger); border-color: rgba(166,58,43,0.2); background: var(--surface); border: 1px solid rgba(166,58,43,0.2); }
+  .btn.danger:active { background: var(--danger-light); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; }
+  .form-hint { font-size: 12px; color: var(--text-muted); margin-top: 12px; }
+
+  /* Timeline */
+  .timeline { display: flex; flex-direction: column; position: relative; margin: 8px 0; }
+  .timeline::before { content: ''; position: absolute; left: 19px; top: 20px; bottom: 20px; width: 2px; background: var(--border-md); }
+  .timeline-item { display: flex; gap: 16px; padding: 14px 0; position: relative; animation: slideIn 0.3s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .timeline-marker { width: 40px; height: 40px; border-radius: 50%; background: var(--surface2); border: 2px solid var(--surface); display: flex; align-items: center; justify-content: center; z-index: 1; flex-shrink: 0; color: var(--text-muted); }
+  .timeline-item:hover .timeline-marker { background: var(--accent-light); color: var(--accent); }
+  .timeline-content { flex: 1; background: var(--bg); padding: 12px 16px; border-radius: var(--radius); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .timeline-details .title { font-weight: 500; font-size: 14px; color: var(--text); }
+  .timeline-details .subtitle { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .timeline-value { display: flex; align-items: center; gap: 12px; }
+  .time-badge { font-family: 'DM Serif Display', serif; font-size: 16px; color: var(--accent-text); background: var(--accent-light); padding: 4px 10px; border-radius: 8px; min-width: 70px; text-align: center; }
+
+  .icon-btn { background: none; border: none; cursor: pointer; padding: 6px; border-radius: var(--radius); color: var(--text-faint); transition: all 0.15s; display: inline-flex; }
+  .icon-btn:hover { color: var(--danger); background: var(--danger-light); }
+
+  .empty-state { padding: 40px 16px; text-align: center; color: var(--text-muted); }
+  .empty-icon { font-size: 32px; margin-bottom: 8px; opacity: 0.7; }
+  .empty-title { font-family: 'DM Serif Display', serif; font-size: 16px; margin-bottom: 4px; }
+  .empty-sub { font-size: 13px; color: var(--text-faint); }
+  .actions-bar { display: flex; justify-content: flex-end; margin-top: 16px; }
+
+  /* Stopwatch */
+  .stopwatch-section { text-align: center; }
+  .sw-badge { font-size: 11px; background: var(--gold-light); color: var(--gold); border: 1px solid rgba(183,121,31,0.2); padding: 2px 8px; border-radius: 99px; font-weight: 500; margin-left: auto; }
+  .sw-display { font-family: 'DM Serif Display', serif; font-size: clamp(48px, 14vw, 68px); letter-spacing: -1px; color: var(--text); line-height: 1; margin: 12px 0 4px; font-variant-numeric: tabular-nums; }
+  .sw-display.running { color: var(--accent); }
+  .sw-ms { font-size: clamp(24px, 7vw, 34px); color: var(--text-faint); }
+  .sw-sub { font-size: 12px; color: var(--text-faint); margin-bottom: 24px; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 600; }
+
+  .sw-autosave-bar { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 18px; font-size: 13px; color: var(--text-muted); }
+  .sw-interval-toggle { display: inline-flex; border: 1px solid var(--border-md); border-radius: var(--radius); overflow: hidden; background: var(--surface); padding: 2px; }
+  .sw-interval-toggle button { padding: 4px 12px; font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--text-muted); background: transparent; border: none; cursor: pointer; border-radius: calc(var(--radius) - 4px); }
+  .sw-interval-toggle button.active { background: var(--gold); color: #fff; }
+
+  .sw-autosave-progress { display: none; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px; font-size: 12px; color: var(--text-muted); }
+  .sw-autosave-progress.visible { display: flex; }
+  .sw-ring-wrap { position: relative; width: 28px; height: 28px; }
+  .sw-ring-wrap svg { transform: rotate(-90deg); }
+  .sw-ring-bg { fill: none; stroke: var(--border); stroke-width: 3; }
+  .sw-ring-fill { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 82; stroke-dashoffset: 82; transition: stroke-dashoffset 0.9s linear; }
+  .sw-ring-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 600; color: var(--gold); }
+
+  .sw-controls { display: flex; gap: 10px; justify-content: center; margin-bottom: 24px; }
+  .sw-controls .btn { min-width: 110px; }
+
+  /* Lap list */
+  .sw-laps-section { margin-bottom: 20px; text-align: left; }
+  .sw-laps-header { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 10px; }
+
+  /* Save row */
+  .sw-save-row { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; border-top: 1px solid var(--border); text-align: left; }
+  .sw-save-label { font-size: 13px; color: var(--text-muted); font-weight: 500; }
+
+  /* Session log */
+  .sw-session-log { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 20px; text-align: left; }
+  .sw-log-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .sw-log-title { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-faint); }
+  .sw-log-clear { font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--text-faint); background: none; border: none; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .sw-log-empty { font-size: 13px; color: var(--text-faint); font-style: italic; padding: 6px 0; }
+  .sw-log-list { display: flex; flex-direction: column; gap: 8px; }
+  .sw-log-item { display: flex; align-items: center; gap: 10px; background: var(--bg); border-radius: var(--radius); padding: 10px 14px; font-size: 13px; }
+  .sw-log-item .log-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .log-dot.start { background: var(--accent); }
+  .log-dot.stop { background: var(--danger); }
+  .log-dot.autosave { background: var(--gold); }
+  .sw-log-item .log-action { font-weight: 500; color: var(--text); min-width: 70px; }
+  .sw-log-item .log-time { color: var(--text-muted); font-size: 12px; }
+  .sw-log-item .log-duration { margin-left: auto; color: var(--accent-text); font-family: 'DM Serif Display', serif; font-size: 14px; }
+
+  .sw-elapsed-note { font-size: 12px; color: var(--text-muted); text-align: center; margin-bottom: 16px; font-style: italic; }
+
+  /* Chart */
+  .chart-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .chart-badge { font-size: 11px; background: var(--accent-light); color: var(--accent-text); padding: 2px 8px; border-radius: 99px; font-weight: 500; }
+  .chart-toggle { display: inline-flex; border: 1px solid var(--border-md); border-radius: var(--radius); overflow: hidden; background: var(--surface); padding: 2px; }
+  .chart-toggle button { padding: 6px 14px; font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--text-muted); background: transparent; border: none; cursor: pointer; border-radius: calc(var(--radius) - 4px); }
+  .chart-toggle button.active { background: var(--accent); color: #fff; }
+  .chart-wrap { position: relative; width: 100%; height: 260px; }
+  .chart-empty { display: none; flex-direction: column; align-items: center; justify-content: center; height: 260px; color: var(--text-muted); }
+  .chart-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .chart-stat { background: var(--bg); border-radius: var(--radius); padding: 12px; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--text); color: #fff; font-size: 13px; padding: 12px 24px; border-radius: 99px; opacity: 0; transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s; pointer-events: none; z-index: 100; text-align: center; }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  @media (min-width: 520px) {
+    .form-row { flex-direction: row; align-items: center; }
+    input[type="date"] { width: auto; flex: 1; }
+    .sw-save-row { flex-direction: row; align-items: center; }
+    .sw-save-inputs { flex: 1; }
+    .chart-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div>
+      <div class="site-title">Reading <em>Time</em> Tracker</div>
+      <div class="site-tagline">Gather insights on your daily focus and reading sessions.</div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Weekly / Monthly toggle -->
+  <div class="view-toggle">
+    <button class="active" id="btn-weekly" onclick="setView('weekly')">This Week</button>
+    <button id="btn-monthly" onclick="setView('monthly')">This Month</button>
+  </div>
+  <div class="period-label" id="period-label"></div>
+
+  <!-- Summary stats -->
+  <div class="stats-grid" id="stats-grid"></div>
+
+  <!-- Manual entry form -->
+  <section>
+    <h3 class="section-title">
+      <svg width="18" height="18" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
+      Log a session
+    </h3>
+    <div class="form-row">
+      <input type="date" id="date-input" />
+      <div class="input-group">
+        <input type="number" id="hr-input" min="0" max="23" placeholder="0" title="Hours" />
+        <span class="form-sep">hr</span>
+        <input type="number" id="min-input" min="0" max="59" placeholder="00" title="Minutes" />
+        <span class="form-sep">min</span>
+      </div>
+    </div>
+    <button class="btn" onclick="addEntry()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      Add session
+    </button>
+    <p class="form-hint">Sessions on the same date are combined automatically.</p>
+  </section>
+
+  <!-- Stopwatch -->
+  <section class="stopwatch-section">
+    <h3 class="section-title">
+      <svg width="18" height="18" viewBox="0 0 24 24"><path d="M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
+      Live Stopwatch
+      <span class="sw-badge">Auto-save ready</span>
+    </h3>
+
+    <div class="sw-display" id="sw-display">0:00<span class="sw-ms" id="sw-ms">.00</span></div>
+    <div class="sw-sub" id="sw-sub">Ready</div>
+
+    <div class="sw-autosave-bar">
+      <span>Auto-save every:</span>
+      <div class="sw-interval-toggle">
+        <button id="as-off-btn" class="active" onclick="setAutoSave(0)">Off</button>
+        <button id="as-3-btn" onclick="setAutoSave(3)">3 min</button>
+        <button id="as-5-btn" onclick="setAutoSave(5)">5 min</button>
+      </div>
+    </div>
+
+    <div class="sw-autosave-progress" id="sw-autosave-progress">
+      <div class="sw-ring-wrap">
+        <svg width="28" height="28" viewBox="0 0 32 32">
+          <circle class="sw-ring-bg" cx="16" cy="16" r="13"/>
+          <circle class="sw-ring-fill" id="sw-ring-fill" cx="16" cy="16" r="13"/>
+        </svg>
+        <div class="sw-ring-label" id="sw-ring-label">-</div>
+      </div>
+      <span id="sw-autosave-status">Auto-save is off</span>
+    </div>
+
+    <div class="sw-controls">
+      <button class="btn" id="sw-start-btn" onclick="swStartStop()">Start</button>
+      <button class="btn secondary" id="sw-lap-btn" onclick="swLap()" disabled>Lap</button>
+      <button class="btn danger" id="sw-reset-btn" onclick="swReset()" disabled>Reset</button>
+    </div>
+
+    <!-- Lap list — populated by JS when laps are recorded -->
+    <div class="sw-laps-section" id="sw-laps-section" style="display:none">
+      <div class="sw-laps-header">Laps</div>
+      <div id="sw-lap-list"></div>
+    </div>
+
+    <div class="sw-save-row">
+      <span class="sw-save-label">Save time to:</span>
+      <div class="sw-save-inputs input-group">
+        <input type="date" id="sw-date-input" />
+        <button class="btn" id="sw-save-btn" onclick="swSave()" disabled>Save to log</button>
+      </div>
+    </div>
+    <p class="sw-elapsed-note" id="sw-elapsed-note"></p>
+
+    <!-- Session event log -->
+    <div class="sw-session-log">
+      <div class="sw-log-header">
+        <span class="sw-log-title">Session log</span>
+        <button class="sw-log-clear" onclick="clearSessionLog()">Clear log</button>
+      </div>
+      <div id="sw-log-body"></div>
+    </div>
+  </section>
+
+  <!-- Activity timeline -->
+  <section>
+    <h3 class="section-title">
+      <svg width="18" height="18" viewBox="0 0 24 24"><path d="M13 3H6v18h12V7l-5-5zm1 5V3.5L16.5 8H14z"/></svg>
+      Your Reading History
+    </h3>
+    <div class="timeline" id="timeline-feed"></div>
+    <div class="actions-bar">
+      <button class="sw-log-clear" style="font-size:13px;" onclick="clearAll()">Clear all entries</button>
+    </div>
+  </section>
+
+  <!-- Chart -->
+  <section>
+    <div class="chart-header">
+      <div class="section-title" style="margin-bottom:0">
+        <svg width="18" height="18" viewBox="0 0 24 24"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></svg>
+        Progress Chart
+        <span class="chart-badge" id="chart-badge">weekly</span>
+      </div>
+      <div class="chart-toggle">
+        <button id="chart-btn-weekly" class="active" onclick="setChartView('weekly')">Weekly</button>
+        <button id="chart-btn-monthly" onclick="setChartView('monthly')">Monthly</button>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="growth-chart"></canvas>
+      <div class="chart-empty" id="chart-empty">
+        <span style="font-size:32px">📊</span>
+        <div style="font-weight:500; margin-top:8px;">No data yet</div>
+        <div style="font-size:12px; opacity:0.7; margin-top:4px;">Log some sessions above to see your chart.</div>
+      </div>
+    </div>
+    <div class="chart-summary" id="chart-summary"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ─── Saved entries ────────────────────────────────────────────────────────────
+  let entries = [];
+  try { entries = JSON.parse(localStorage.getItem('rt_entries') || '[]'); } catch (e) {}
+
+  let currentView = 'weekly';
+
+  const saveToStorage = () => {
+    try { localStorage.setItem('rt_entries', JSON.stringify(entries)); } catch (e) {}
+  };
+
+
+  // ─── Helpers ──────────────────────────────────────────────────────────────────
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  const showToast = (msg) => {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2400);
+  };
+
+  // Format minutes → "1h 05m" or "35 min"
+  const fmtTime = (mins) => {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h === 0 ? `${m} min` : `${h}h ${String(m).padStart(2, '0')}m`;
+  };
+
+  // Format milliseconds → "1:05:30" or "5:04"
+  const fmtClock = (ms) => {
+    const totalSec = Math.floor(ms / 1000);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    return h > 0
+      ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+      : `${m}:${String(s).padStart(2, '0')}`;
+  };
+
+  const fmtWallTime = (date) => {
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  };
+
+  const getDayLabel = (dateStr) => {
+    const d = new Date(dateStr + 'T00:00:00');
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return {
+      day: days[d.getDay()],
+      date: `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`
+    };
+  };
+
+
+  // ─── Date ranges ──────────────────────────────────────────────────────────────
+  const getWeekBounds = () => {
+    const now = new Date();
+    const dayOfWeek = now.getDay();
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
+    monday.setHours(0, 0, 0, 0);
+    const sunday = new Date(monday);
+    sunday.setDate(sunday.getDate() + 6);
+    sunday.setHours(23, 59, 59, 999);
+    return { start: monday, end: sunday };
+  };
+
+  const getMonthBounds = () => {
+    const now = new Date();
+    return {
+      start: new Date(now.getFullYear(), now.getMonth(), 1),
+      end: new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59)
+    };
+  };
+
+  const getFilteredEntries = () => {
+    const bounds = currentView === 'weekly' ? getWeekBounds() : getMonthBounds();
+    return entries
+      .filter(e => {
+        const d = new Date(e.date + 'T00:00:00');
+        return d >= bounds.start && d <= bounds.end;
+      })
+      .sort((a, b) => b.date.localeCompare(a.date));
+  };
+
+  const getPeriodLabel = () => {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    if (currentView === 'weekly') {
+      const { start, end } = getWeekBounds();
+      return `${start.getDate()} ${months[start.getMonth()]} – ${end.getDate()} ${months[end.getMonth()]} ${end.getFullYear()}`;
+    }
+    const now = new Date();
+    const fullMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return `${fullMonths[now.getMonth()]} ${now.getFullYear()}`;
+  };
+
+  const setView = (v) => {
+    currentView = v;
+    document.getElementById('btn-weekly').classList.toggle('active', v === 'weekly');
+    document.getElementById('btn-monthly').classList.toggle('active', v === 'monthly');
+    render();
+    renderChart();
+  };
+
+
+  // ─── Render stats + timeline ──────────────────────────────────────────────────
+  const render = () => {
+    document.getElementById('period-label').textContent = getPeriodLabel();
+
+    const filtered = getFilteredEntries();
+    const total    = filtered.reduce((sum, e) => sum + e.mins, 0);
+    const count    = filtered.length;
+    const avg      = count ? Math.round(total / count) : 0;
+    const best     = count ? Math.max(...filtered.map(e => e.mins)) : 0;
+
+    document.getElementById('stats-grid').innerHTML = `
+      <div class="stat-card ${total > 0 ? 'highlight' : ''}">
+        <div class="stat-label">${currentView === 'weekly' ? 'Week' : 'Month'} Total</div>
+        <div class="stat-value">${count ? fmtTime(total) : '--'}</div>
+        <div class="stat-sub">${count} day${count !== 1 ? 's' : ''} logged</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Daily Average</div>
+        <div class="stat-value">${count ? fmtTime(avg) : '--'}</div>
+        <div class="stat-sub">per logged day</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Best Day</div>
+        <div class="stat-value">${count ? fmtTime(best) : '--'}</div>
+        <div class="stat-sub">longest session</div>
+      </div>
+    `;
+
+    const feed = document.getElementById('timeline-feed');
+
+    if (!filtered.length) {
+      feed.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">📖</div>
+          <div class="empty-title">Nothing logged this ${currentView === 'weekly' ? 'week' : 'month'} yet</div>
+          <div class="empty-sub">Pick up a book and log your first session!</div>
+        </div>
+      `;
+      return;
+    }
+
+    feed.innerHTML = filtered.map(e => {
+      const label = getDayLabel(e.date);
+      return `
+        <div class="timeline-item">
+          <div class="timeline-marker">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+          </div>
+          <div class="timeline-content">
+            <div class="timeline-details">
+              <div class="title">${label.day}</div>
+              <div class="subtitle">${label.date}</div>
+            </div>
+            <div class="timeline-value">
+              <div class="time-badge">${fmtTime(e.mins)}</div>
+              <button class="icon-btn" onclick="deleteEntry('${e.date}')" title="Delete entry">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  <line x1="10" y1="11" x2="10" y2="17"></line>
+                  <line x1="14" y1="11" x2="14" y2="17"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  };
+
+
+  // ─── Manual entry ─────────────────────────────────────────────────────────────
+  const addEntry = () => {
+    const dateVal = document.getElementById('date-input').value;
+    if (!dateVal) return showToast('Please pick a date first.');
+
+    const hours = parseInt(document.getElementById('hr-input').value) || 0;
+    const mins  = parseInt(document.getElementById('min-input').value) || 0;
+    if (hours === 0 && mins === 0) return showToast('Please enter at least a few minutes.');
+
+    const totalMins = hours * 60 + mins;
+    const existing  = entries.findIndex(e => e.date === dateVal);
+
+    if (existing >= 0) {
+      entries[existing].mins += totalMins;
+      showToast('Added to your existing session for that date.');
+    } else {
+      entries.push({ date: dateVal, mins: totalMins });
+      showToast('Session logged!');
+    }
+
+    entries.sort((a, b) => b.date.localeCompare(a.date));
+    saveToStorage();
+    document.getElementById('hr-input').value  = '';
+    document.getElementById('min-input').value = '';
+    render();
+    renderChart();
+  };
+
+  const deleteEntry = (date) => {
+    entries = entries.filter(e => e.date !== date);
+    saveToStorage();
+    showToast('Entry deleted.');
+    render();
+    renderChart();
+  };
+
+  const clearAll = () => {
+    if (!entries.length) return;
+    if (confirm('Clear all reading entries? This cannot be undone.')) {
+      entries = [];
+      saveToStorage();
+      showToast('All entries cleared.');
+      render();
+      renderChart();
+    }
+  };
+
+
+  // ─── Stopwatch state ──────────────────────────────────────────────────────────
+  let isRunning    = false;
+  let startTime    = 0;
+  let elapsed      = 0;   // ms accumulated before current run
+  let ticker       = null;
+  let laps         = [];  // array of total-ms at each lap
+  let sessionLog   = [];
+
+  // Auto-save state
+  let autoSaveMins    = 0;
+  let autoSaveNextAt  = 0;
+  let autoSaveCycleMs = 0;
+
+
+  // ─── Stopwatch rendering ──────────────────────────────────────────────────────
+  const renderClock = (ms) => {
+    const display = document.getElementById('sw-display');
+    if (display.childNodes[0]) {
+      display.childNodes[0].textContent = fmtClock(ms);
+    }
+    document.getElementById('sw-ms').textContent =
+      '.' + String(Math.floor((ms % 1000) / 10)).padStart(2, '0');
+  };
+
+  const tick = () => {
+    const total = elapsed + (Date.now() - startTime);
+    renderClock(total);
+    if (autoSaveMins > 0) updateAutoSaveRing(total);
+  };
+
+
+  // ─── Auto-save ring ───────────────────────────────────────────────────────────
+  const updateAutoSaveRing = (ms) => {
+    const cycleProgress = ms % autoSaveCycleMs;
+    const offset        = 82 - (cycleProgress / autoSaveCycleMs) * 82;
+    const remaining     = Math.ceil((autoSaveCycleMs - cycleProgress) / 1000);
+
+    document.getElementById('sw-ring-fill').style.strokeDashoffset = offset.toFixed(2);
+    document.getElementById('sw-ring-label').textContent =
+      remaining > 60 ? Math.ceil(remaining / 60) + 'm' : remaining + 's';
+    document.getElementById('sw-autosave-status').textContent =
+      `Next auto-save in ${remaining > 60 ? Math.ceil(remaining / 60) + ' min' : remaining + 's'}`;
+
+    if (ms >= autoSaveNextAt) {
+      autoSaveNextAt += autoSaveCycleMs;
+      runAutoSave(ms);
+    }
+  };
+
+  const runAutoSave = (ms) => {
+    const dateVal = document.getElementById('sw-date-input').value || today();
+    const mins    = Math.ceil(ms / 60000);
+    if (mins === 0) return;
+
+    const idx = entries.findIndex(e => e.date === dateVal);
+    if (idx >= 0) entries[idx].mins = mins;
+    else entries.push({ date: dateVal, mins });
+
+    entries.sort((a, b) => b.date.localeCompare(a.date));
+    saveToStorage();
+    render();
+    renderChart();
+    addLogItem('autosave', ms);
+    showToast(`Auto-saved ${fmtTime(mins)}`);
+  };
+
+  const setAutoSave = (val) => {
+    autoSaveMins = val;
+    document.getElementById('as-off-btn').classList.toggle('active', val === 0);
+    document.getElementById('as-3-btn').classList.toggle('active', val === 3);
+    document.getElementById('as-5-btn').classList.toggle('active', val === 5);
+
+    const progressBar = document.getElementById('sw-autosave-progress');
+    if (val === 0) {
+      progressBar.classList.remove('visible');
+    } else {
+      autoSaveCycleMs = val * 60000;
+      const current   = isRunning ? elapsed + (Date.now() - startTime) : elapsed;
+      autoSaveNextAt  = current + autoSaveCycleMs;
+      progressBar.classList.add('visible');
+    }
+  };
+
+
+  // ─── Session log ──────────────────────────────────────────────────────────────
+  const addLogItem = (type, ms) => {
+    sessionLog.push({ type, time: new Date(), elapsed: ms });
+    renderSessionLog();
+  };
+
+  const renderSessionLog = () => {
+    const body = document.getElementById('sw-log-body');
+
+    if (!sessionLog.length) {
+      body.innerHTML = '<p class="sw-log-empty">No events yet.</p>';
+      return;
+    }
+
+    const labels = {
+      start:    'Started',
+      stop:     'Paused',
+      resume:   'Resumed',
+      autosave: 'Auto-saved',
+      manual:   'Saved',
+      reset:    'Reset'
+    };
+    const dotClass = {
+      start:    'start',
+      resume:   'start',
+      stop:     'stop',
+      reset:    'stop',
+      autosave: 'autosave',
+      manual:   'autosave'
+    };
+
+    body.innerHTML = '<div class="sw-log-list">' +
+      sessionLog.slice().reverse().map(item => {
+        const duration = item.type === 'start'
+          ? ''
+          : `<span class="log-duration">${fmtClock(item.elapsed)}</span>`;
+        return `
+          <div class="sw-log-item">
+            <span class="log-dot ${dotClass[item.type] || 'start'}"></span>
+            <span class="log-action">${labels[item.type] || item.type}</span>
+            <span class="log-time">${fmtWallTime(item.time)}</span>
+            ${duration}
+          </div>
+        `;
+      }).join('') +
+    '</div>';
+  };
+
+  const clearSessionLog = () => {
+    sessionLog = [];
+    renderSessionLog();
+  };
+
+
+  // ─── Lap list ─────────────────────────────────────────────────────────────────
+  const renderLapList = () => {
+    const section = document.getElementById('sw-laps-section');
+    const list    = document.getElementById('sw-lap-list');
+
+    if (!laps.length) {
+      section.style.display = 'none';
+      list.innerHTML = '';
+      return;
+    }
+
+    section.style.display = 'block';
+    list.innerHTML = '<div class="sw-log-list">' +
+      laps.slice().reverse().map((total, reversedIndex) => {
+        const originalIndex = laps.length - 1 - reversedIndex;
+        const split = originalIndex > 0 ? total - laps[originalIndex - 1] : total;
+        return `
+          <div class="sw-log-item">
+            <span class="log-dot autosave"></span>
+            <span class="log-action">Lap ${originalIndex + 1}</span>
+            <span class="log-time">total: ${fmtClock(total)}</span>
+            <span class="log-duration">${fmtClock(split)}</span>
+          </div>
+        `;
+      }).join('') +
+    '</div>';
+  };
+
+
+  // ─── Start / Pause ────────────────────────────────────────────────────────────
+  const swStartStop = () => {
+    const startBtn = document.getElementById('sw-start-btn');
+
+    if (!isRunning) {
+      // ── Start or resume ──
+      const isResume = elapsed > 0;
+      startTime = Date.now();
+      ticker    = setInterval(tick, 50);
+      isRunning = true;
+
+      startBtn.textContent      = 'Pause';
+      startBtn.style.background = 'var(--gold)';
+      startBtn.style.color      = '#fff';
+
+      document.getElementById('sw-display').classList.add('running');
+      document.getElementById('sw-sub').textContent           = 'Tracking...';
+      document.getElementById('sw-lap-btn').disabled          = false;  // enable lap while running
+      document.getElementById('sw-reset-btn').disabled        = false;
+      document.getElementById('sw-save-btn').disabled         = true;
+      document.getElementById('sw-elapsed-note').textContent  = '';
+
+      if (autoSaveMins > 0) {
+        document.getElementById('sw-autosave-progress').classList.add('visible');
+        autoSaveNextAt = elapsed + autoSaveCycleMs;
+      }
+
+      addLogItem(isResume ? 'resume' : 'start', elapsed);
+
+    } else {
+      // ── Pause ──
+      clearInterval(ticker);
+      elapsed  += Date.now() - startTime;
+      isRunning = false;
+
+      startBtn.textContent      = 'Resume';
+      startBtn.style.background = '';
+      startBtn.style.color      = '';
+
+      document.getElementById('sw-display').classList.remove('running');
+      document.getElementById('sw-sub').textContent    = 'Paused';
+      document.getElementById('sw-lap-btn').disabled   = true;   // ✅ FIX: disable lap when paused
+      document.getElementById('sw-save-btn').disabled  = false;
+
+      // Show a friendly time estimate
+      const totalMins = Math.ceil(elapsed / 60000);
+      const hh = Math.floor(totalMins / 60);
+      const mm = totalMins % 60;
+      document.getElementById('sw-elapsed-note').textContent =
+        `That's about ${hh > 0 ? hh + 'h ' : ''}${mm} min`;
+
+      addLogItem('stop', elapsed);
+    }
+  };
+
+
+  // ─── Lap ──────────────────────────────────────────────────────────────────────
+  // The button is disabled while paused, so this should only ever run while the
+  // timer is going — but the guard is here as a safety net just in case.
+  const swLap = () => {
+    if (!isRunning) return;
+
+    const total = elapsed + (Date.now() - startTime);
+    laps.push(total);
+
+    const n     = laps.length;
+    const split = n > 1 ? total - laps[n - 2] : total;
+
+    document.getElementById('sw-sub').textContent = `Lap ${n} — split: ${fmtClock(split)}`;
+
+    renderLapList(); // ✅ FIX: actually show the lap list
+  };
+
+
+  // ─── Reset ────────────────────────────────────────────────────────────────────
+  const swReset = () => {
+    const totalAtReset = elapsed + (isRunning ? Date.now() - startTime : 0);
+    const hadTime      = totalAtReset > 500;
+
+    clearInterval(ticker);
+    isRunning = false;
+    elapsed   = 0;
+    startTime = 0;
+    laps      = [];
+
+    renderClock(0);
+    renderLapList(); // ✅ FIX: clear lap list on reset
+
+    const startBtn            = document.getElementById('sw-start-btn');
+    startBtn.textContent      = 'Start';
+    startBtn.style.background = '';
+    startBtn.style.color      = '';
+
+    document.getElementById('sw-display').classList.remove('running');
+    document.getElementById('sw-sub').textContent           = 'Ready';
+    document.getElementById('sw-lap-btn').disabled          = true;
+    document.getElementById('sw-reset-btn').disabled        = true;
+    document.getElementById('sw-save-btn').disabled         = true;
+    document.getElementById('sw-elapsed-note').textContent  = '';
+    document.getElementById('sw-ring-fill').style.strokeDashoffset = '82';
+    document.getElementById('sw-ring-label').textContent    = '-';
+    document.getElementById('sw-autosave-status').textContent = 'Auto-save is off';
+    autoSaveNextAt = 0;
+
+    if (hadTime) addLogItem('reset', totalAtReset);
+  };
+
+
+  // ─── Save stopwatch time to log ───────────────────────────────────────────────
+  const swSave = () => {
+    if (elapsed === 0) return showToast('Nothing to save — the timer is at zero.');
+
+    const dateVal = document.getElementById('sw-date-input').value;
+    if (!dateVal) return showToast('Please pick a date to save to.');
+
+    const mins = Math.ceil(elapsed / 60000);
+    if (mins === 0) return showToast('Less than a minute recorded — keep going!');
+
+    const existing = entries.findIndex(e => e.date === dateVal);
+    if (existing >= 0) {
+      entries[existing].mins += mins;
+      showToast('Added to your existing session for that date.');
+    } else {
+      entries.push({ date: dateVal, mins });
+      showToast('Session saved!');
+    }
+
+    entries.sort((a, b) => b.date.localeCompare(a.date));
+    saveToStorage();
+    render();
+    renderChart();
+    addLogItem('manual', elapsed);
+    swReset();
+  };
+
+
+  // ─── Chart ────────────────────────────────────────────────────────────────────
+  let chartView   = 'weekly';
+  let growthChart = null;
+
+  const setChartView = (v) => {
+    chartView = v;
+    document.getElementById('chart-btn-weekly').classList.toggle('active', v === 'weekly');
+    document.getElementById('chart-btn-monthly').classList.toggle('active', v === 'monthly');
+    document.getElementById('chart-badge').textContent = v;
+    renderChart();
+  };
+
+  const getWeeklyChartData = () => {
+    const now    = new Date();
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const weeks  = [];
+
+    for (let i = 7; i >= 0; i--) {
+      const monday = new Date(now);
+      const dow    = monday.getDay();
+      monday.setDate(monday.getDate() - dow + (dow === 0 ? -6 : 1) - i * 7);
+      monday.setHours(0, 0, 0, 0);
+
+      const sunday = new Date(monday);
+      sunday.setDate(sunday.getDate() + 6);
+      sunday.setHours(23, 59, 59, 999);
+
+      const total = entries
+        .filter(e => {
+          const d = new Date(e.date + 'T00:00:00');
+          return d >= monday && d <= sunday;
+        })
+        .reduce((sum, e) => sum + e.mins, 0);
+
+      weeks.push({ label: `${months[monday.getMonth()]} ${monday.getDate()}`, mins: total });
+    }
+    return weeks;
+  };
+
+  const getMonthlyChartData = () => {
+    const now    = new Date();
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const result = [];
+
+    for (let i = 11; i >= 0; i--) {
+      const d     = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const start = new Date(d.getFullYear(), d.getMonth(), 1);
+      const end   = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59);
+
+      const total = entries
+        .filter(e => {
+          const ed = new Date(e.date + 'T00:00:00');
+          return ed >= start && ed <= end;
+        })
+        .reduce((sum, e) => sum + e.mins, 0);
+
+      result.push({ label: `${months[d.getMonth()]} '${String(d.getFullYear()).slice(2)}`, mins: total });
+    }
+    return result;
+  };
+
+  const renderChart = () => {
+    if (typeof Chart === 'undefined') return;
+
+    const data    = chartView === 'weekly' ? getWeeklyChartData() : getMonthlyChartData();
+    const hasData = data.some(d => d.mins > 0);
+    const canvas  = document.getElementById('growth-chart');
+    const emptyEl = document.getElementById('chart-empty');
+
+    if (!hasData) {
+      canvas.style.display = 'none';
+      emptyEl.style.display = 'flex';
+      document.getElementById('chart-summary').innerHTML = '';
+      if (growthChart) { growthChart.destroy(); growthChart = null; }
+      return;
+    }
+
+    canvas.style.display  = 'block';
+    emptyEl.style.display = 'none';
+
+    const values = data.map(d => parseFloat((d.mins / 60).toFixed(2)));
+    const labels = data.map(d => d.label);
+    const barColors = values.map((_, i) =>
+      i === values.length - 1 ? 'rgba(45,106,79,0.85)' : 'rgba(45,106,79,0.30)'
+    );
+
+    // Simple 3-period moving average for the trend line
+    const trendLine = values.map((_, i) => {
+      const slice = values.slice(Math.max(0, i - 2), i + 1);
+      return parseFloat((slice.reduce((a, b) => a + b, 0) / slice.length).toFixed(2));
+    });
+
+    if (growthChart) growthChart.destroy();
+
+    growthChart = new Chart(canvas.getContext('2d'), {
+      data: {
+        labels,
+        datasets: [
+          {
+            type: 'bar',
+            data: values,
+            backgroundColor: barColors,
+            borderRadius: 6,
+            order: 2,
+            borderWidth: 0
+          },
+          {
+            type: 'line',
+            data: trendLine,
+            borderColor: 'rgba(183,121,31,0.85)',
+            borderWidth: 2,
+            pointRadius: 2,
+            tension: 0.4,
+            fill: false,
+            order: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { enabled: true } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#B0A898', font: { family: "'DM Sans'" } } },
+          y: { grid: { color: 'rgba(60,50,30,0.05)' }, ticks: { color: '#B0A898', callback: v => v + 'h' } }
+        }
+      }
+    });
+
+    // Summary row below the chart
+    const nonZero = data.filter(d => d.mins > 0);
+    const total   = data.reduce((sum, d) => sum + d.mins, 0);
+    const avg     = nonZero.length ? Math.round(total / nonZero.length) : 0;
+    const best    = Math.max(...data.map(d => d.mins));
+
+    // Current streak (consecutive non-zero periods from the end)
+    let streak = 0;
+    for (let i = data.length - 1; i >= 0; i--) {
+      if (data[i].mins > 0) streak++;
+      else break;
+    }
+
+    document.getElementById('chart-summary').innerHTML = `
+      <div class="chart-stat">
+        <div class="stat-label">Total</div>
+        <div class="stat-value" style="font-size:18px">${fmtTime(total)}</div>
+      </div>
+      <div class="chart-stat">
+        <div class="stat-label">Average</div>
+        <div class="stat-value" style="font-size:18px">${fmtTime(avg)}</div>
+      </div>
+      <div class="chart-stat">
+        <div class="stat-label">Best</div>
+        <div class="stat-value" style="font-size:18px">${fmtTime(best)}</div>
+      </div>
+      <div class="chart-stat">
+        <div class="stat-label">Streak</div>
+        <div class="stat-value" style="font-size:18px">${streak} ${streak !== 1 ? 'periods' : 'period'}</div>
+      </div>
+    `;
+  };
+
+
+  // ─── Init ─────────────────────────────────────────────────────────────────────
+  document.getElementById('date-input').value    = today();
+  document.getElementById('sw-date-input').value = today();
+  render();
+  renderSessionLog();
+  renderChart();
+</script>
+</body>
+</html>
